@@ -58,5 +58,5 @@ If gitleaks or osv-scanner is missing, its check fails with "command not found" 
 
 ## Limits
 
-- `git commit --no-verify` skips every check. The hook protects against accidents, not against bypassing it on purpose; a CI job running the same four tools is the backstop.
+- `git commit --no-verify` skips every check. The hook protects against accidents, not against bypassing it on purpose. The backstop is the **Commit checks** GitHub Actions workflow (`.github/workflows/commit-checks.yml`), which runs the same four tools on every push to any branch. Its gitleaks job scans the full history, so it also catches secrets committed before the hook existed.
 - osv-scanner needs internet access to query the OSV database.

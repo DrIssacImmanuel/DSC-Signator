@@ -1,0 +1,76 @@
+# Runs the same four checks as the lefthook pre-commit hook, on every push.
+# This is the backstop for commits made with --no-verify or on a machine
+# without the hook installed. See docs/commit-checks.md.
+name: Commit checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commit-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history, not just the last commit
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/zricethezav/gitleaks/v8@latest
+      - run: gitleaks git --redact --no-banner --verbose .
+
+  knip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when there is no package.json
+        id: has
+        run: |
+          if [ -f package.json ]; then echo "pkg=true" >> "$GITHUB_OUTPUT"; else echo "No package.json, skipping knip"; fi
+      - uses: actions/setup-node@v4
+        if: steps.has.outputs.pkg == 'true'
+        with:
+          node-version: lts/*
+      - name: Install dependencies
+        if: steps.has.outputs.pkg == 'true'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: knip
+        if: steps.has.outputs.pkg == 'true'
+        run: npx --yes knip@6 --no-progress
+
+  jscpd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npx --yes jscpd@5 --config .jscpd.json .
+
+  osv-scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+      - name: osv-scanner
+        # Exit 128 means no lockfile or manifest was found: nothing to check yet.
+        run: |
+          set +e
+          osv-scanner scan source --recursive .
+          rc=$?
+          if [ "$rc" -eq 128 ]; then echo "No dependency files yet, skipping"; exit 0; fi
+          exit "$rc"
