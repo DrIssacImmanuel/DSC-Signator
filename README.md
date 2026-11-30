@@ -62,3 +62,9 @@ If the certificate does not appear, click **Use the token driver** on the Signat
 ## Tech stack
 
 Built with Python, pyHanko, pywebview, python-pkcs11, asn1crypto and Tkinter.
+
+---
+
+## Development
+
+Every commit runs gitleaks, knip, jscpd and osv-scanner through lefthook. Setup: [docs/commit-checks.md](docs/commit-checks.md).
