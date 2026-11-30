@@ -1,0 +1,37 @@
+# Commit checks. lefthook runs these four on every `git commit`, in parallel.
+# A failing check blocks the commit. Setup and what each check does:
+# docs/commit-checks.md
+#
+# One-time setup per clone:
+#   1. Install gitleaks, osv-scanner, lefthook and Node.js (see the doc).
+#   2. Run `lefthook install` in the repo root.
+
+pre-commit:
+  parallel: true
+  jobs:
+    # Leaked keys, tokens and passwords in the staged changes.
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --redact --no-banner --verbose
+      fail_text: "gitleaks found a possible secret. Unstage it, and rotate the key if it was ever pushed."
+
+    # Dead code, unused files and unused dependencies (JavaScript/TypeScript).
+    # Skipped until the repo has a package.json.
+    - name: knip
+      run: npx --yes knip@6 --no-progress
+      skip:
+        - run: test ! -f package.json
+
+    # Copy-pasted code blocks. Settings in .jscpd.json.
+    - name: jscpd
+      run: npx --yes jscpd@5 --config .jscpd.json .
+      fail_text: "jscpd found duplicated code. Extract the repeated block instead of copying it."
+
+    # Dependencies with known vulnerabilities (OSV database).
+    # Exit 128 means osv-scanner found no lockfile or manifest, so there is nothing to check yet.
+    - name: osv-scanner
+      run: |
+        osv-scanner scan source --recursive .
+        rc=$?
+        if [ "$rc" -eq 128 ]; then echo "osv-scanner: no dependency files yet, skipping"; exit 0; fi
+        exit "$rc"
+      fail_text: "osv-scanner found a vulnerable dependency. Upgrade it, or record a reviewed exception in osv-scanner.toml."

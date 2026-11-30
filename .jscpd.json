@@ -1,0 +1,26 @@
+{
+  "minTokens": 50,
+  "exitCode": 1,
+  "gitignore": true,
+  "format": [
+    "swift",
+    "kotlin",
+    "java",
+    "javascript",
+    "jsx",
+    "typescript",
+    "tsx",
+    "python",
+    "css",
+    "scss"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/.build/**",
+    "**/build/**",
+    "**/dist/**",
+    "**/*.min.js",
+    "**/*.generated.*"
+  ],
+  "reporters": ["console"]
+}
